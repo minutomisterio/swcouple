@@ -106,26 +106,31 @@ function nav(){
 function route(){
   if(S.ch){sb.removeChannel(S.ch);S.ch=null}
   nav();
-  if(S.p)setWM();if(!S.u)return location.hash==="#/login"?vAuth():vHome();
+  if(S.p)setWM();if(!S.u)return location.hash==="#/admin-login"?vAdminLogin():location.hash==="#/login"?vAuth():vHome();
   if(!S.p)return V.innerHTML='<div class="card">No se encontró tu perfil. Cierra sesión e inténtalo de nuevo.</div>';
   if(S.p.status==="pending")return V.innerHTML='<div class="card"><h2>Cuenta en revisión</h2><p>El administrador debe aprobar tu registro antes de que puedas entrar.</p></div>';
   if(S.p.status==="rejected")return V.innerHTML='<div class="card"><h2>Registro no aprobado</h2></div>';
   const h=location.hash||"#/";
+  if(h==="#/login"||h==="#/admin-login"){location.hash=S.p.role==="admin"?"#/admin":"#/";return}
   if(h.startsWith("#/c/"))return vCreator(h.slice(4));
   ({"#/panel":vPanel,"#/chat":vChat,"#/admin":vAdmin})[h]?.()||vHome();
 }
 
 /* ---------- Acceso ---------- */
 function vAuth(){
-  V.innerHTML=`<div class="card" style="max-width:420px;margin:auto"><h2>Entrar o crear cuenta</h2>
+  const hint={buyer:"Compras y desbloqueas contenido de los creadores. No tienes acceso al hot chat.",creator:"Subes fotos y videos y los vendes, por pieza o con suscripción mensual. Tendrás tu propio perfil y panel.",couple:"Pareja amiga: entras al hot chat con otras parejas y también puedes comprar contenido."};
+  V.innerHTML=`<div class="card" style="max-width:440px;margin:auto"><h2>Entrar o crear cuenta</h2>
   <div class="tabs"><button id="t1" class="on">Entrar</button><button id="t2">Registrarme</button></div>
-  <div id="reg" hidden><label>Nick</label><input id="nk" maxlength="40">
-  <label>Tipo de cuenta</label><select id="rl"><option value="buyer">Comprador (compro contenido)</option><option value="creator">Creador (subo y vendo contenido)</option><option value="couple">Pareja amiga (acceso al hot chat)</option></select>
+  <div id="reg" hidden><label>Nick (el nombre que verán los demás)</label><input id="nk" maxlength="40">
+  <label>¿Cómo vas a usar SWmatrimonios?</label><select id="rl"><option value="buyer">Comprador</option><option value="creator">Creador</option><option value="couple">Pareja amiga (hot chat)</option></select>
+  <p id="rh" class="mut"></p>
   <label><input type="checkbox" id="ag"> Soy mayor de 18 años, acepto ver y compartir contenido sexual explícito entre adultos y las reglas: nada de menores y nada sin consentimiento.</label></div>
   <label>Correo</label><input id="em" type="email"><label>Contraseña (mínimo 8)</label><input id="pw" type="password">
-  <p><button id="go">Entrar</button></p><p id="am" class="mut"></p></div>`;
+  <p><button id="go">Entrar</button></p><p id="am" class="mut"></p>
+  <p class="mut" id="ap" hidden>Tu cuenta será revisada por el administrador antes de que puedas usarla.</p></div>`;
   let reg=false;
-  const set=r=>{reg=r;$("#reg").hidden=!r;$("#t1").className=r?"":"on";$("#t2").className=r?"on":"";$("#go").textContent=r?"Crear cuenta":"Entrar"};
+  const hn=()=>$("#rh").textContent=hint[$("#rl").value];hn();$("#rl").onchange=hn;
+  const set=r=>{reg=r;$("#reg").hidden=!r;$("#ap").hidden=!r;$("#t1").className=r?"":"on";$("#t2").className=r?"on":"";$("#go").textContent=r?"Crear cuenta":"Entrar"};
   $("#t1").onclick=()=>set(false);$("#t2").onclick=()=>set(true);
   $("#go").onclick=async()=>{
     const email=$("#em").value.trim(),password=$("#pw").value,m=$("#am");m.className="mut";
@@ -134,6 +139,27 @@ function vAuth(){
     if(!$("#ag").checked||!$("#nk").value.trim()){m.textContent="Escribe tu nick y confirma que eres mayor de 18 años.";return}
     const {error}=await sb.auth.signUp({email,password,options:{data:{nick:$("#nk").value.trim(),role:$("#rl").value}}});
     if(error){m.className="err";m.textContent=error.message}else{m.className="ok";m.textContent="Listo. Confirma tu correo y luego espera la aprobación del administrador."}
+  };
+}
+
+/* ---------- Acceso del administrador (página aparte: #/admin-login) ---------- */
+function vAdminLogin(){
+  V.innerHTML=`<div class="card" style="max-width:420px;margin:auto"><h2>Acceso del administrador</h2>
+  <label>Correo</label><input id="em" type="email"><label>Contraseña (mínimo 8)</label><input id="pw" type="password">
+  <p><button id="go">Entrar</button> <button class="sec" id="mk">Crear cuenta admin (solo la primera vez)</button></p><p id="am" class="mut"></p></div>`;
+  const m=$("#am");
+  $("#go").onclick=async()=>{
+    m.className="mut";const {data,error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});
+    if(error){m.className="err";m.textContent="Correo o contraseña incorrectos, o falta confirmar tu correo.";return}
+    const {data:p}=await sb.from("profiles").select("role").eq("id",data.user.id).maybeSingle();
+    if(p?.role!=="admin"){await sb.auth.signOut();m.className="err";m.textContent="Esta cuenta no es de administrador."}
+  };
+  $("#mk").onclick=async()=>{
+    const email=$("#em").value.trim().toLowerCase(),password=$("#pw").value;
+    if(email!=="oliverkmeo@gmail.com"){m.className="err";m.textContent="Este correo no está autorizado como administrador.";return}
+    if(password.length<8){m.textContent="La contraseña debe tener al menos 8 caracteres.";return}
+    const {error}=await sb.auth.signUp({email,password,options:{data:{nick:"Admin",role:"buyer"}}});
+    if(error){m.className="err";m.textContent=error.message}else{m.className="ok";m.textContent="Listo. Confirma tu correo y luego entra con el botón «Entrar»."}
   };
 }
 
