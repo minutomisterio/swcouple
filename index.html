@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>SWmatrimonios</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="rta" content="RTA-5042-1996-1400-1577-RTA">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#14090d;--card:#231019;--card2:#321723;--tx:#f6ebee;--mut:#bba3ab;--ac:#f0708a;--gold:#dcb97c;--bd:#4d2433;--ok:#7fd4a4;--bad:#ff8a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 Outfit,system-ui,sans-serif}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:.2em 0}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.logo{font:700 1.4rem Fraunces,Georgia,serif;color:var(--gold);text-decoration:none}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{color:var(--tx);text-decoration:none;padding:6px 12px;border-radius:99px;border:1px solid var(--bd)}
+nav a.on{background:var(--ac);color:#2a1020;border-color:var(--ac)}
+main{max-width:980px;margin:0 auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+input[type=checkbox]{width:auto}
+button{background:var(--ac);color:#2a1020;border:0;border-radius:10px;padding:10px 16px;font:600 1rem Outfit,sans-serif;cursor:pointer}
+button:disabled{opacity:.5}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button.no{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.item{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.item img,.item video{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#000}
+.item .info{padding:10px}
+.lock{aspect-ratio:1;display:grid;place-content:center;text-align:center;background:var(--card2);color:var(--gold);gap:6px;padding:10px}
+.tabs{display:flex;gap:8px;margin:12px 0}
+.tabs button{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.tabs button.on{background:var(--gold);color:#2a1a08;border-color:var(--gold)}
+.mut{color:var(--mut);font-size:.9rem}.ok{color:var(--ok)}.err{color:var(--bad)}
+.pay{border-left:3px solid var(--gold);padding-left:12px;white-space:pre-wrap}
+#msgs{height:55vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.msg{background:var(--card2);border-radius:12px;padding:8px 12px;max-width:85%}
+.msg.me{align-self:flex-end;background:#5a2c3e}
+.hero{padding:34px 20px;margin-bottom:18px;border-radius:16px;background:radial-gradient(circle at 85% 20%,#5b1d33 0,transparent 55%),var(--card);border:1px solid var(--bd)}
+.hero h1{font-size:clamp(1.6rem,4.5vw,2.6rem);line-height:1.1;max-width:18ch}
+.hero p{max-width:52ch;color:var(--mut)}
+.badge{display:inline-block;font-size:.75rem;padding:2px 9px;border-radius:99px;border:1px solid var(--gold);color:var(--gold)}
+.cc{display:block;text-decoration:none;color:inherit}
+.wmw{position:relative}.wm{position:absolute;inset:0;pointer-events:none;background-image:var(--wm);background-size:220px 120px}
+.wmw img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#age{position:fixed;inset:0;z-index:99;background:rgba(10,4,6,.97);display:grid;place-items:center;padding:20px}#age .card{max-width:460px;margin:0}
+@media(max-width:520px){.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header><a class="logo" href="#/">SWmatrimonios</a><span class="badge">18+ explícito</span><nav id="nav"></nav></header>
+<main id="v"><p class="mut">Cargando…</p></main>
+<script>
+/* ===== CONFIGURA ESTO (Supabase > Project Settings > API) ===== */
+const SUPABASE_URL="https://TU-PROYECTO.supabase.co";
+const SUPABASE_ANON_KEY="TU-ANON-KEY";
+/* ================================================================ */
+const MAX_PHOTO=5*1024*1024, MAX_VIDEO=50*1024*1024, MAX_TOTAL=500*1024*1024;
+const PC="id,nick,bio,role,status,pay_info,avatar_url,created_at,verified,sub_price";
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=s=>document.querySelector(s), V=$("#v");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const mb=b=>(b/1048576).toFixed(1)+" MB";
+const mediaTag=(m,u)=>`<div class="wmw">${m.kind==="photo"?`<img loading="lazy" draggable="false" oncontextmenu="return false" src="${u||""}" alt="">`:`<video controls controlsList="nodownload noremoteplayback" disablePictureInPicture draggable="false" oncontextmenu="return false" preload="metadata" src="${u||""}"></video>`}<div class="wm"></div></div>`;
+function setWM(){
+  const t=esc(S.p.nick)+" · "+S.u.id.slice(0,6);
+  const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='220' height='120'><text x='10' y='70' transform='rotate(-25 110 60)' font-size='15' fill='white' fill-opacity='.5' font-family='sans-serif'>${t}</text></svg>`;
+  document.documentElement.style.setProperty("--wm",`url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+}
+function gate(){
+  let ok=false;try{ok=localStorage.getItem("age18")==="1"}catch(e){}
+  if(ok)return;
+  const d=document.createElement("div");d.id="age";
+  d.innerHTML='<div class="card"><h2>Solo para adultos</h2><p>SWmatrimonios contiene material sexual explícito de parejas swinger. Debes ser mayor de 18 años (o de la mayoría de edad de tu país) y ver este contenido debe ser legal donde vives.</p><p><button id="y">Soy mayor de 18 · Entrar</button> <a href="https://www.google.com"><button class="sec">Salir</button></a></p></div>';
+  document.body.appendChild(d);$("#y").onclick=()=>{try{localStorage.setItem("age18","1")}catch(e){}d.remove()};
+}
+const money=n=>"$"+Number(n||0).toFixed(2);
+let S={u:null,p:null,ch:null};
+
+async function boot(){
+  const {data:{session}}=await sb.auth.getSession();
+  S.u=session?.user||null; S.p=null;
+  if(S.u){const {data}=await sb.from("profiles").select(PC).eq("id",S.u.id).maybeSingle();S.p=data}
+  route();
+}
+sb.auth.onAuthStateChange(e=>{if(e==="SIGNED_IN"||e==="SIGNED_OUT")boot()});
+window.addEventListener("hashchange",route);
+gate();
+boot();
+
+function nav(){
+  const r=S.p?.role, ok=S.p?.status==="approved", h=location.hash||"#/";
+  const L=[["#/","Explorar"]];
+  if(ok&&r==="creator")L.push(["#/panel","Mi panel"],["#/c/"+S.u.id,"Mi perfil"]);
+  if(ok&&(r==="couple"||r==="admin"))L.push(["#/chat","Hot chat"]);
+  if(ok&&r==="admin")L.push(["#/admin","Admin"]);
+  const A=S.u?L:[["#/","Explorar"],["#/login","Entrar"]];$("#nav").innerHTML=A.map(l=>`<a href="${l[0]}" class="${h===l[0]?"on":""}">${l[1]}</a>`).join("")+(S.u?'<a href="#" id="out">Salir</a>':"");
+  if(S.u)$("#out").onclick=e=>{e.preventDefault();sb.auth.signOut()};
+}
+
+function route(){
+  if(S.ch){sb.removeChannel(S.ch);S.ch=null}
+  nav();
+  if(S.p)setWM();if(!S.u)return location.hash==="#/login"?vAuth():vHome();
+  if(!S.p)return V.innerHTML='<div class="card">No se encontró tu perfil. Cierra sesión e inténtalo de nuevo.</div>';
+  if(S.p.status==="pending")return V.innerHTML='<div class="card"><h2>Cuenta en revisión</h2><p>El administrador debe aprobar tu registro antes de que puedas entrar.</p></div>';
+  if(S.p.status==="rejected")return V.innerHTML='<div class="card"><h2>Registro no aprobado</h2></div>';
+  const h=location.hash||"#/";
+  if(h.startsWith("#/c/"))return vCreator(h.slice(4));
+  ({"#/panel":vPanel,"#/chat":vChat,"#/admin":vAdmin})[h]?.()||vHome();
+}
+
+/* ---------- Acceso ---------- */
+function vAuth(){
+  V.innerHTML=`<div class="card" style="max-width:420px;margin:auto"><h2>Entrar o crear cuenta</h2>
+  <div class="tabs"><button id="t1" class="on">Entrar</button><button id="t2">Registrarme</button></div>
+  <div id="reg" hidden><label>Nick</label><input id="nk" maxlength="40">
+  <label>Tipo de cuenta</label><select id="rl"><option value="buyer">Comprador (compro contenido)</option><option value="creator">Creador (subo y vendo contenido)</option><option value="couple">Pareja amiga (acceso al hot chat)</option></select>
+  <label><input type="checkbox" id="ag"> Soy mayor de 18 años, acepto ver y compartir contenido sexual explícito entre adultos y las reglas: nada de menores y nada sin consentimiento.</label></div>
+  <label>Correo</label><input id="em" type="email"><label>Contraseña (mínimo 8)</label><input id="pw" type="password">
+  <p><button id="go">Entrar</button></p><p id="am" class="mut"></p></div>`;
+  let reg=false;
+  const set=r=>{reg=r;$("#reg").hidden=!r;$("#t1").className=r?"":"on";$("#t2").className=r?"on":"";$("#go").textContent=r?"Crear cuenta":"Entrar"};
+  $("#t1").onclick=()=>set(false);$("#t2").onclick=()=>set(true);
+  $("#go").onclick=async()=>{
+    const email=$("#em").value.trim(),password=$("#pw").value,m=$("#am");m.className="mut";
+    if(!email||password.length<8){m.textContent="Escribe tu correo y una contraseña de al menos 8 caracteres.";return}
+    if(!reg){const {error}=await sb.auth.signInWithPassword({email,password});if(error){m.className="err";m.textContent="Correo o contraseña incorrectos, o falta confirmar tu correo."}return}
+    if(!$("#ag").checked||!$("#nk").value.trim()){m.textContent="Escribe tu nick y confirma que eres mayor de 18 años.";return}
+    const {error}=await sb.auth.signUp({email,password,options:{data:{nick:$("#nk").value.trim(),role:$("#rl").value}}});
+    if(error){m.className="err";m.textContent=error.message}else{m.className="ok";m.textContent="Listo. Confirma tu correo y luego espera la aprobación del administrador."}
+  };
+}
+
+/* ---------- Explorar ---------- */
+async function vHome(){
+  V.innerHTML=`<section class="hero"><h1>Parejas swinger. Contenido real.</h1><p>Fotos y videos explícitos de parejas y creadores del estilo de vida swinger. Solo adultos, solo con consentimiento.</p>${S.u?"":'<a href="#/login"><button>Entrar o crear cuenta</button></a>'}</section><div id="rk"><p class="mut">Cargando…</p></div>`;
+  const {data}=await sb.rpc("rankings");const L=data||[];
+  const card=(c,extra)=>`<a class="card cc" href="${S.u?"#/c/"+c.id:"#/login"}"><h3>${esc(c.nick)}${c.verified?' <span class="badge">✔ verificado</span>':""}</h3><div class="mut">${esc((c.bio||"").slice(0,100))}</div><div class="mut">${c.sub_price>0?money(c.sub_price)+" al mes":"Sin suscripción"}</div>${extra?`<div class="badge">${extra}</div>`:""}</a>`;
+  const top=(t,k,lb)=>{const x=[...L].sort((a,b)=>b[k]-a[k]).filter(c=>c[k]>0).slice(0,4);return x.length?`<h2>${t}</h2><div class="grid">${x.map(c=>card(c,c[k]+" "+lb)).join("")}</div>`:""};
+  $("#rk").innerHTML=top("🔥 Más buscados (30 días)","views","visitas")+top("💰 Más vendidos del mes","sales","ventas")+top("♥ Favoritos","favs","favoritos")+`<h2>Todos los creadores</h2><div class="grid">${L.map(c=>card(c)).join("")||'<p class="mut">Aún no hay creadores aprobados.</p>'}</div>`;
+}
+
+/* ---------- Perfil del creador ---------- */
+async function signed(items){
+  const paths=items.map(i=>i.path); if(!paths.length)return {};
+  const {data}=await sb.storage.from("media").createSignedUrls(paths,3600);
+  const o={}; (data||[]).forEach(d=>{if(d.signedUrl)o[d.path]=d.signedUrl}); return o;
+}
+async function vCreator(id){
+  const {data:c}=await sb.from("profiles").select(PC).eq("id",id).maybeSingle();
+  if(!c||c.role!=="creator")return V.innerHTML='<div class="card">Perfil no encontrado.</div>';
+  V.innerHTML=`<div class="card"><h2>${esc(c.nick)}${c.verified?' <span class="badge">✔ verificado</span>':""}</h2><div id="act" class="row" style="justify-content:flex-start"></div><p>${esc(c.bio)||'<span class="mut">Sin descripción.</span>'}</p>
+  ${c.pay_info?`<h3>Cómo pagar</h3><div class="pay">${esc(c.pay_info)}</div><p class="mut">Paga al creador y luego pulsa «Ya pagué» en el contenido bloqueado. Él lo desbloqueará al confirmar tu pago.</p>`:""}</div>
+  <div class="tabs"><button id="tp" class="on">Fotos</button><button id="tv">Videos</button></div><div id="g" class="grid"></div>`;
+  const {data:media}=await sb.from("media").select("*").eq("creator_id",id).order("created_at",{ascending:false});
+  const {data:pu}=await sb.from("purchases").select("media_id,status").eq("buyer_id",S.u.id);
+  const st={};(pu||[]).forEach(p=>st[p.media_id]=p.status);
+  const mine=S.u.id===id||S.p.role==="admin";
+  const canBuy=["buyer","couple"].includes(S.p.role);
+  let {data:sub}=await sb.from("subscriptions").select("requested,expires_at").eq("subscriber_id",S.u.id).eq("creator_id",id).maybeSingle();
+  let {data:fv}=await sb.from("favorites").select("creator_id").eq("user_id",S.u.id).eq("creator_id",id).maybeSingle();
+  if(S.u.id!==id)sb.rpc("log_view",{c:id});
+  const subOn=()=>sub&&sub.expires_at&&new Date(sub.expires_at)>new Date();
+  const open=m=>mine||(m.locked?st[m.id]==="approved":m.sub_only?subOn():true);
+  const urls=await signed((media||[]).filter(open));
+  let kind="photo";
+  const draw=()=>{
+    const L=(media||[]).filter(m=>m.kind===kind);
+    $("#g").innerHTML=L.map(m=>{
+      let body;
+      if(open(m)&&urls[m.path])body=mediaTag(m,urls[m.path]);
+      else{const s=st[m.id];body=`<div class="lock"><div style="font-size:2rem">🔒</div>${m.sub_only?"<b>Solo suscriptores</b>":`<b>${money(m.price)}</b>`}${
+        m.sub_only?"":s==="pending"?'<span class="mut">Pago en revisión</span>':s==="rejected"?'<span class="err">Rechazado</span>':
+        canBuy?`<button data-b="${m.id}">Ya pagué</button>`:""}</div>`}
+      return `<div class="item">${body}<div class="info">${esc(m.title)}${mine?"":` <button class="sec" data-r="${m.id}">⚑</button>`}</div></div>`}).join("")||'<p class="mut">Nada por aquí todavía.</p>';
+    document.querySelectorAll("[data-b]").forEach(b=>b.onclick=async()=>{
+      b.disabled=true;const {error}=await sb.from("purchases").insert({media_id:b.dataset.b,creator_id:id});
+      if(error)alert("No se pudo enviar la solicitud.");else{st[b.dataset.b]="pending";draw()}});
+    document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>report(b.dataset.r));
+  };
+  $("#tp").onclick=()=>{kind="photo";$("#tp").className="on";$("#tv").className="";draw()};
+  $("#tv").onclick=()=>{kind="video";$("#tv").className="on";$("#tp").className="";draw()};
+  const report=async mid=>{const r=prompt("¿Qué quieres reportar? (menores, falta de consentimiento, contenido ilegal, contenido robado…)");if(!r||r.length<3)return;const {error}=await sb.from("reports").insert({media_id:mid,creator_id:id,reason:r.slice(0,500)});alert(error?"No se pudo enviar.":"Reporte enviado. Gracias.")};
+  const act=()=>{
+    $("#act").innerHTML=`<button class="sec" id="fv">${fv?"♥ En favoritos":"♡ Favorito"}</button>`+
+      (mine?"":subOn()?`<span class="ok">Suscrito hasta ${new Date(sub.expires_at).toLocaleDateString()}</span>`:
+       c.sub_price>0&&canBuy?(sub?.requested?'<span class="mut">Suscripción en revisión</span>':`<button id="sb">Suscribirme · ${money(c.sub_price)} al mes</button>`):"")+
+      (mine?"":'<button class="no" id="rp">Reportar perfil</button>');
+    $("#fv").onclick=async()=>{if(fv){await sb.from("favorites").delete().eq("creator_id",id).eq("user_id",S.u.id);fv=null}else{await sb.from("favorites").insert({creator_id:id});fv={creator_id:id}}act()};
+    if($("#sb"))$("#sb").onclick=async()=>{await sb.rpc("request_sub",{c:id});sub={requested:true,expires_at:sub?.expires_at};act()};
+    if($("#rp"))$("#rp").onclick=()=>report(null);
+  };
+  draw();act();
+}
+
+/* ---------- Panel del creador ---------- */
+async function shrink(f){
+  const im=await createImageBitmap(f),k=Math.min(1,1600/Math.max(im.width,im.height));
+  const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+  return new Promise(r=>c.toBlob(r,"image/jpeg",.85));
+}
+async function vPanel(){
+  if(S.p.role!=="creator")return vHome();
+  V.innerHTML=`<div class="card"><h2>Mi perfil</h2><label>Nombre o nick</label><input id="pn" maxlength="40" value="${esc(S.p.nick)}">
+  <label>Descripción breve</label><textarea id="pb" rows="2" maxlength="300">${esc(S.p.bio)}</textarea>
+  <label>Datos para que te paguen (cuenta, enlace, etc.)</label><textarea id="pi" rows="3" maxlength="500">${esc(S.p.pay_info)}</textarea>
+  <label>Suscripción mensual (USD, 0 = sin suscripción)</label><input id="sp" type="number" min="0" step="0.5" value="${S.p.sub_price||0}">
+  <p><button id="ps">Guardar perfil</button> <span id="pm" class="mut"></span></p></div>
+  <div class="card"><h2>Subir contenido</h2>
+  <p class="mut">Fotos: máximo ${mb(MAX_PHOTO)} (se reducen solas a 1600 px). Videos: máximo ${mb(MAX_VIDEO)} (mp4, webm o mov). Total por creador: ${mb(MAX_TOTAL)}.</p>
+  <input id="uf" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime">
+  <label>Título</label><input id="ut" maxlength="80">
+  <label>Acceso</label><select id="ua"><option value="free">Libre (vista previa para todos)</option><option value="sub">Solo suscriptores</option><option value="ppv">De pago por pieza (bloqueado)</option></select>
+  <label><input type="checkbox" id="uc"> Confirmo que todas las personas que aparecen son mayores de 18 años, dieron su consentimiento y el contenido es mío.</label>
+  <label>Precio (USD)</label><input id="up" type="number" min="0" step="0.5" value="0">
+  <p><button id="ub">Subir</button> <span id="um" class="mut"></span></p></div>
+  <div class="card"><h2>Pagos por confirmar</h2><div id="rq" class="mut">Cargando…</div></div>
+  <div class="card"><h2>Mi contenido</h2><div id="ml" class="grid"></div></div>`;
+  $("#ps").onclick=async()=>{
+    const {error}=await sb.from("profiles").update({nick:$("#pn").value.trim()||S.p.nick,bio:$("#pb").value,pay_info:$("#pi").value,sub_price:parseFloat($("#sp").value)||0}).eq("id",S.u.id);
+    $("#pm").textContent=error?"Error al guardar":"Guardado";if(!error)Object.assign(S.p,{nick:$("#pn").value.trim(),bio:$("#pb").value,pay_info:$("#pi").value,sub_price:parseFloat($("#sp").value)||0});
+  };
+  $("#ub").onclick=upload;
+  loadReq();loadMine();
+}
+async function upload(){
+  const f=$("#uf").files[0],m=$("#um"),b=$("#ub");m.className="mut";
+  if(!f){m.textContent="Elige un archivo.";return}
+  if(!$("#uc").checked){m.textContent="Debes confirmar mayoría de edad y consentimiento.";return}
+  const vid=f.type.startsWith("video/");
+  if(!vid&&!f.type.startsWith("image/")){m.textContent="Formato no permitido.";return}
+  if(vid&&f.size>MAX_VIDEO){m.className="err";m.textContent="El video supera "+mb(MAX_VIDEO)+".";return}
+  b.disabled=true;m.textContent="Subiendo…";
+  try{
+    let blob=f,ext=(f.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"");
+    if(!vid){blob=await shrink(f);ext="jpg";if(blob.size>MAX_PHOTO)throw new Error("La foto supera "+mb(MAX_PHOTO)+".")}
+    const {data:tot}=await sb.from("media").select("size").eq("creator_id",S.u.id);
+    if((tot||[]).reduce((a,x)=>a+Number(x.size||0),0)+blob.size>MAX_TOTAL)throw new Error("Superaste tu espacio total de "+mb(MAX_TOTAL)+". Borra contenido antiguo.");
+    const path=`${S.u.id}/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
+    const up=await sb.storage.from("media").upload(path,blob,{contentType:vid?f.type:"image/jpeg"});
+    if(up.error)throw up.error;
+    const ac=$("#ua").value,locked=ac==="ppv";
+    const ins=await sb.from("media").insert({kind:vid?"video":"photo",title:$("#ut").value.trim(),path,locked,sub_only:ac==="sub",price:locked?parseFloat($("#up").value)||0:0,size:blob.size});
+    if(ins.error){await sb.storage.from("media").remove([path]);throw ins.error}
+    m.className="ok";m.textContent="Subido.";$("#uf").value="";$("#ut").value="";loadMine();
+  }catch(e){m.className="err";m.textContent=e.message||"No se pudo subir."}
+  b.disabled=false;
+}
+async function loadMine(){
+  const {data}=await sb.from("media").select("*").eq("creator_id",S.u.id).order("created_at",{ascending:false});
+  const u=await signed(data||[]);
+  $("#ml").innerHTML=(data||[]).map(m=>`<div class="item">${m.kind==="photo"?`<img loading="lazy" src="${u[m.path]||""}">`:`<video controls preload="metadata" src="${u[m.path]||""}"></video>`}<div class="info"><b>${esc(m.title)}</b><div class="mut">${m.locked?"🔒 "+money(m.price):m.sub_only?"⭐ Suscriptores":"Libre"} · ${mb(m.size)}</div><button class="no" data-d="${m.id}" data-p="${esc(m.path)}">Borrar</button></div></div>`).join("")||'<p class="mut">Aún no subes nada.</p>';
+  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{
+    if(!confirm("¿Borrar este archivo?"))return;
+    await sb.from("media").delete().eq("id",b.dataset.d);await sb.storage.from("media").remove([b.dataset.p]);loadMine()});
+}
+async function loadReq(){
+  const {data}=await sb.from("purchases").select("id,status,created_at,media:media_id(title,price),buyer:buyer_id(nick)").eq("creator_id",S.u.id).eq("status","pending").order("created_at");
+  const el=$("#rq");
+  el.innerHTML=(data||[]).map(r=>`<div class="row" style="margin-bottom:8px"><span><b>${esc(r.buyer?.nick)}</b> pide «${esc(r.media?.title||"sin título")}» (${money(r.media?.price)})</span><span><button data-a="${r.id}">Ya recibí el pago: desbloquear</button> <button class="no" data-x="${r.id}">Rechazar</button></span></div>`).join("")||"No hay solicitudes pendientes.";
+  const set=(id,s)=>sb.from("purchases").update({status:s}).eq("id",id).then(loadReq);
+  el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>set(b.dataset.a,"approved"));
+  el.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>set(b.dataset.x,"rejected"));
+  const {data:sd}=await sb.from("subscriptions").select("subscriber_id,sub:subscriber_id(nick)").eq("creator_id",S.u.id).eq("requested",true);
+  if((sd||[]).length){const w=document.createElement("div");w.innerHTML="<h3>Suscripciones por confirmar</h3>"+sd.map(r=>`<div class="row" style="margin-bottom:8px"><span><b>${esc(r.sub?.nick)}</b> quiere suscribirse (30 días)</span><span><button data-sa="${r.subscriber_id}">Pago recibido: activar</button> <button class="no" data-sx="${r.subscriber_id}">Rechazar</button></span></div>`).join("");el.appendChild(w);
+    const dec=(u,ok)=>sb.rpc("sub_decide",{p_sub:u,p_ok:ok}).then(loadReq);
+    w.querySelectorAll("[data-sa]").forEach(b=>b.onclick=()=>dec(b.dataset.sa,true));w.querySelectorAll("[data-sx]").forEach(b=>b.onclick=()=>dec(b.dataset.sx,false))}
+}
+
+/* ---------- Hot chat (solo parejas y admin) ---------- */
+async function vChat(){
+  if(!["couple","admin"].includes(S.p.role))return vHome();
+  V.innerHTML='<div class="card"><h2>Hot chat</h2><p class="mut">Espacio entre parejas amigas. Respeto y consentimiento siempre.</p><div id="msgs"></div><div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="cm" maxlength="500" placeholder="Escribe un mensaje"><button id="cs">Enviar</button></div></div>';
+  const box=$("#msgs");
+  const add=m=>{const d=document.createElement("div");d.className="msg"+(m.user_id===S.u.id?" me":"");d.innerHTML=`<b>${esc(m.nick)}</b><br>${esc(m.body)}`;box.appendChild(d);box.scrollTop=box.scrollHeight};
+  const {data}=await sb.from("chat_messages").select("*").order("created_at",{ascending:false}).limit(100);
+  (data||[]).reverse().forEach(add);
+  S.ch=sb.channel("chat").on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_messages"},p=>add(p.new)).subscribe();
+  const send=async()=>{const t=$("#cm").value.trim();if(!t)return;$("#cm").value="";await sb.from("chat_messages").insert({nick:S.p.nick,body:t})};
+  $("#cs").onclick=send;$("#cm").onkeydown=e=>{if(e.key==="Enter")send()};
+}
+
+/* ---------- Administración ---------- */
+async function vUsers(){
+  $("#ad").innerHTML='<div id="al" class="mut">Cargando…</div>';
+  const {data}=await sb.rpc("admin_users");
+  const tag={buyer:"Comprador",creator:"Creador",couple:"Pareja",admin:"Admin"};
+  $("#al").innerHTML=(data||[]).sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1)).map(u=>`<div class="card row"><span><b>${esc(u.nick)}</b> · ${tag[u.role]} · <span class="${u.status==="approved"?"ok":u.status==="rejected"?"err":""}">${u.status}</span><br><span class="mut">${esc(u.email)}</span></span>${u.role==="admin"?"":`<span><button data-s="approved" data-u="${u.id}">Aprobar</button> <button class="no" data-s="rejected" data-u="${u.id}">Rechazar</button> <button class="sec" data-v="${u.id}" data-on="${u.verified?0:1}">${u.verified?"Quitar verificación":"Verificar identidad"}</button></span>`}</div>`).join("");
+  document.querySelectorAll("[data-s]").forEach(b=>b.onclick=async()=>{await sb.rpc("admin_set_status",{uid:b.dataset.u,st:b.dataset.s});vUsers()});
+  document.querySelectorAll("[data-v]").forEach(b=>b.onclick=async()=>{await sb.rpc("admin_set_verified",{uid:b.dataset.v,v:b.dataset.on==="1"});vUsers()});
+}
+async function vAdmin(){
+  if(S.p.role!=="admin")return vHome();
+  V.innerHTML='<div class="tabs"><button id="a1" class="on">Usuarios</button><button id="a2">Reportes</button><button id="a3">Contenido</button></div><div id="ad"></div>';
+  const go=(n,f)=>{["a1","a2","a3"].forEach(i=>$("#"+i).className=i===n?"on":"");f()};
+  $("#a1").onclick=()=>go("a1",vUsers);$("#a2").onclick=()=>go("a2",vReports);$("#a3").onclick=()=>go("a3",vContent);
+  vUsers();
+}
+async function vReports(){
+  const {data}=await sb.from("reports").select("id,reason,media:media_id(id,title,path),creator:creator_id(id,nick),reporter:reporter_id(nick)").eq("status","open").order("created_at");
+  const el=$("#ad");
+  el.innerHTML=(data||[]).map(r=>`<div class="card"><b>${esc(r.creator?.nick||"?")}</b>${r.media?" · «"+esc(r.media.title||"sin título")+"»":" · perfil"}<p>${esc(r.reason)}</p><span class="mut">Reportado por ${esc(r.reporter?.nick)}</span><p>${r.media?`<button class="no" data-dm="${r.media.id}" data-p="${esc(r.media.path)}" data-r="${r.id}">Borrar contenido</button> `:""}${r.creator?`<button class="no" data-su="${r.creator.id}" data-r="${r.id}">Suspender creador</button> `:""}<button class="sec" data-c="${r.id}">Cerrar</button></p></div>`).join("")||'<p class="mut">Sin reportes abiertos.</p>';
+  const close=id=>sb.from("reports").update({status:"closed"}).eq("id",id);
+  el.querySelectorAll("[data-dm]").forEach(b=>b.onclick=async()=>{await sb.from("media").delete().eq("id",b.dataset.dm);await sb.storage.from("media").remove([b.dataset.p]);await close(b.dataset.r);vReports()});
+  el.querySelectorAll("[data-su]").forEach(b=>b.onclick=async()=>{await sb.rpc("admin_set_status",{uid:b.dataset.su,st:"rejected"});await close(b.dataset.r);vReports()});
+  el.querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{await close(b.dataset.c);vReports()});
+}
+async function vContent(){
+  const {data}=await sb.from("media").select("id,kind,title,path,creator:creator_id(nick)").order("created_at",{ascending:false}).limit(40);
+  const u=await signed(data||[]);
+  $("#ad").innerHTML='<div class="grid">'+(data||[]).map(m=>`<div class="item">${mediaTag(m,u[m.path])}<div class="info"><b>${esc(m.title)}</b><div class="mut">${esc(m.creator?.nick)}</div><button class="no" data-d="${m.id}" data-p="${esc(m.path)}">Borrar</button></div></div>`).join("")+'</div>';
+  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(!confirm("¿Borrar este archivo?"))return;await sb.from("media").delete().eq("id",b.dataset.d);await sb.storage.from("media").remove([b.dataset.p]);vContent()});
+}
+</script>
+</body>
+</html>
